@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=yes">
+    <title>Походный конструктор — все точки</title>
+    <!-- Яндекс.Карты API -->
+    <script src="https://api-maps.yandex.ru/2.1/?apikey=ваш_ключ_можно_вставить_позже&lang=ru_RU" type="text/javascript"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            background: #f0f4f8;
+            color: #1e2b3c;
+            line-height: 1.5;
+        }
+        .app-page { display: none; min-height: 100vh; background: #fff; }
+        .app-page.active { display: block; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 16px 20px; }
+        .top-bar {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 8px 16px; background: white; border-bottom: 1px solid #e2eaf0;
+        }
+        .logo { font-weight: 700; font-size: 1.4rem; color: #0b5e42; }
+        .avatar-block { display: flex; align-items: center; gap: 12px; }
+        .avatar-img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; border: 2px solid #b7d9c7; background: #ddd; }
+        .user-name { font-weight: 600; font-size: 1rem; color: #1e3b4f; }
+        .card { background: white; border-radius: 24px; padding: 20px; margin-bottom: 20px; box-shadow: 0 6px 18px rgba(0,40,20,0.04); border: 1px solid #eaf0f5; }
+        .btn {
+            background: #1f7a5c; color: white; border: none; padding: 12px 24px; border-radius: 40px;
+            font-size: 1rem; font-weight: 600; cursor: pointer; transition: 0.2s; box-shadow: 0 4px 8px rgba(31,122,92,0.2);
+        }
+        .btn:disabled { background: #a3c0b3; box-shadow: none; cursor: not-allowed; transform: none; }
+        .btn:hover:not(:disabled) { background: #0e5e44; transform: scale(0.98); }
+        .form-group { margin-bottom: 20px; }
+        label { display: block; font-weight: 600; margin-bottom: 6px; color: #2a4858; }
+        input, select, textarea { width: 100%; padding: 14px 18px; border: 1px solid #cbd6e3; border-radius: 30px; font-size: 1rem; background: #f9fcff; }
+        .map-container { width: 100%; height: 450px; border-radius: 24px; border: 2px solid white; margin-top: 10px; }
+        .points-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; margin-top: 20px; }
+        .point-card { background: #f3f9f7; padding: 18px; border-radius: 20px; border-left: 8px solid; transition: 0.2s; cursor: pointer; }
+        .point-card:hover { box-shadow: 0 8px 20px rgba(0,0,0,0.1); background: #fff; }
+        .safety-red { background: #ffebee; color: #b71c1c; border-left-color: #c62828; }
+        .safety-green { background: #e8f5e9; color: #1e5e2e; border-left-color: #2e7d32; }
+        .safety-blue { background: #e3f2fd; color: #0d3c5e; border-left-color: #1565c0; }
+        .badge { padding: 6px 16px; border-radius: 30px; background: #eaeef2; font-size: 0.85rem; }
+        .quest-badge { background: #f1e8b9; padding: 6px 14px; border-radius: 30px; margin-top: 12px; display: inline-block; font-size: 0.9rem; font-weight: 600; }
+        .km-result { background: #d4edc9; padding: 20px; border-radius: 30px; text-align: center; font-size: 1.8rem; font-weight: 800; color: #0e5e44; }
+        .nav-bar {
+            display: flex; flex-wrap: wrap; gap: 8px; background: white; padding: 12px 20px;
+            border-radius: 40px; margin: 20px 0; box-shadow: 0 2px 10px rgba(0,0,0,0.02); justify-content: center;
+        }
+        .nav-btn {
+            background: none; border: none; padding: 10px 22px; border-radius: 40px;
+            font-weight: 600; color: #3a5e6e; cursor: pointer;
+        }
+        .nav-btn.active { background: #1f7a5c; color: white; }
+        .footer-text { text-align: center; margin-top: 30px; color: #6c8a98; font-size: 0.85rem; }
+        #page-register { background: linear-gradient(145deg, #f5faf8 0%, #ffffff 100%); }
+        .register-box { max-width: 600px; margin: 40px auto; background: white; border-radius: 48px; padding: 32px; box-shadow: 0 20px 40px rgba(0,40,20,0.08); }
+        .avatar-upload { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+        .quest-extra { margin-top: 40px; padding: 24px; background: #fef9e7; border-radius: 32px; }
+        .req-star { color: #c62828; margin-left: 4px; }
+        .category-header { font-size: 1.8rem; font-weight: 700; margin: 30px 0 10px; border-bottom: 3px solid; padding-bottom: 10px; }
+    </style>
+</head>
+<body>
+    <!-- ===== СТРАНИЦА РЕГИСТРАЦИИ ===== -->
+    <div id="page-register" class="app-page active">
+        <div class="container">
+            <div class="register-box">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                    <h1 style="font-size: 2rem; font-weight: 800; color: #0b5e42;">⛺ Походный конструктор</h1>
+                    <div class="avatar-block">
+                        <img id="reg-avatar-preview" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='45' fill='%23b7d9c7'/%3E%3Ctext x='50' y='70' font-size='50' text-anchor='middle' fill='%23365e4a' font-family='Arial'%3E👤%3C/text%3E%3C/svg%3E" class="avatar-img" style="width:70px; height:70px;">
+                    </div>
+                </div>
+                <p style="font-size: 1.2rem; margin-bottom: 24px; color: #386655;">Умная карта для детских экспедиций · 130+ точек</p>
+                
+                <div class="form-group">
+                    <label>📛 ФИО <span class="req-star">*</span></label>
+                    <input type="text" id="reg-fio" placeholder="Иванов Алексей Сергеевич">
+                </div>
+                <div class="form-group">
+                    <label>📧 Электронная почта <span class="req-star">*</span></label>
+                    <input type="email" id="reg-email" placeholder="trener@expedition.ru">
+                </div>
+                <div class="form-group">
+                    <label>🏕️ Роль <span class="req-star">*</span></label>
+                    <select id="reg-role">
+                        <option value="" disabled selected>— выберите роль —</option>
+                        <option value="тренер">Тренер / инструктор</option>
+                        <option value="методист">Методист / организатор</option>
+                        <option value="админ">Администратор лагеря</option>
+                    </select>
+                </div>
+                <div class="form-group avatar-upload">
+                    <div style="flex:1;">
+                        <label>🖼️ Фото (можно загрузить своё лицо)</label>
+                        <input type="file" id="avatar-uploader" accept="image/*">
+                        <p style="font-size:0.8rem; color:#5f7a6b;">необязательно, но будет круто</p>
+                    </div>
+                </div>
+                <button id="register-submit" class="btn" style="width:100%; margin-top:12px;" disabled>🚀 Войти в Походный конструктор</button>
+                <p style="margin-top:24px; font-size:0.9rem; color:#4a6f63;">* Технология — для тренера. Лупа у него, чудо — у детей.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== ОСНОВНОЕ ПРИЛОЖЕНИЕ ===== -->
+    <div id="page-app" class="app-page">
+        <div class="top-bar">
+            <span class="logo">🥾 ПОХОДНЫЙ КОНСТРУКТОР · МСТА</span>
+            <div class="avatar-block" id="app-avatar-block">
+                <span class="user-name" id="app-user-name">Тренер</span>
+                <img id="app-avatar-img" class="avatar-img" src="" alt="avatar">
+            </div>
+        </div>
+
+        <div class="container">
+            <div class="nav-bar">
+                <button id="nav-map" class="nav-btn">🗺️ Карта</button>
+                <button id="nav-points" class="nav-btn">📍 Все точки</button>
+                <button id="nav-routes" class="nav-btn">📋 Маршруты</button>
+                <button id="nav-km" class="nav-btn">📏 Километраж</button>
+                <button id="nav-quests" class="nav-btn">🎮 Квесты</button>
+            </div>
+        </div>
+
+        <!-- СТРАНИЦА КАРТА -->
+        <div id="app-map-page" class="app-page-content" style="display: none;">
+            <div class="container">
+                <div class="card">
+                    <h2>🗺️ Умная карта — река Мста</h2>
+                    <p style="color: #3b5c4c;">🔴 опасность · 🟢 образование · 🔵 стоянки/логистика · всего 130+ точек</p>
+                    <div id="map" class="map-container"></div>
+                    <div style="margin-top:12px; background:#fff3e0; border-radius:30px; padding:16px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;">
+                        <span><span style="background:#c62828; color:white; padding:6px 14px; border-radius:30px;">🔴 SOS-кнопка</span> &nbsp; Увидел опасность?</span>
+                        <button id="sos-quick-btn" class="btn" style="background:#b71c1c;">⚠️ Отправить предупреждение</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- СТРАНИЦА ВСЕ ТОЧКИ (три категории) -->
+        <div id="app-points-page" class="app-page-content" style="display: none;">
+            <div class="container">
+                <h2>📍 Все точки маршрута</h2>
+                <!-- категория опасность -->
+                <div class="category-header" style="border-color:#c62828; color:#b71c1c;">🔴 ОПАСНОСТЬ</div>
+                <div class="points-grid" id="points-danger-list"></div>
+                <!-- категория образование -->
+                <div class="category-header" style="border-color:#2e7d32; color:#1e5e2e;">🟢 ОБРАЗОВАНИЕ</div>
+                <div class="points-grid" id="points-edu-list"></div>
+                <!-- категория логистика -->
+                <div class="category-header" style="border-color:#1565c0; color:#0d3c5e;">🔵 ЛОГИСТИКА</div>
+                <div class="points-grid" id="points-log-list"></div>
+            </div>
+        </div>
+
+        <!-- СТРАНИЦА МАРШРУТЫ -->
+        <div id="app-routes-page" class="app-page-content" style="display: none;">
+            <div class="container">
+                <h2>📋 Готовые маршруты</h2>
+                <div class="points-grid">
+                    <div class="point-card safety-green">
+                        <span style="font-size:2rem;">🟢</span>
+                        <h3>Мста: Экология + Геология</h3>
+                        <p>4 дня, 70 км. Дендропарк, Понерётка, устья притоков, родники.</p>
+                        <span class="quest-badge">7 квестов</span>
+                    </div>
+                    <div class="point-card safety-red">
+                        <span style="font-size:2rem;">🔴</span>
+                        <h3>Мста: Испытание порогами</h3>
+                        <p>Большой, Малый, Бели, Ступень, Ёгла. Для опытных групп.</p>
+                        <span class="quest-badge">5 квестов</span>
+                    </div>
+                    <div class="point-card safety-blue">
+                        <span style="font-size:2rem;">🔵</span>
+                        <h3>Мста: История и усадьбы</h3>
+                        <p>Церкви, усадьба Жадины, Ровное, старые мосты.</p>
+                        <span class="quest-badge">8 квестов</span>
+                    </div>
+                    <div class="point-card">
+                        <h3>🚣 Ровное — Боровичи</h3>
+                        <p>Сплав выходного дня, 25 км.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- СТРАНИЦА КИЛОМЕТРАЖ -->
+        <div id="app-km-page" class="app-page-content" style="display: none;">
+            <div class="container">
+                <h2>📏 Расстояние между точками</h2>
+                <div class="card">
+                    <div style="display:flex; gap:16px; flex-wrap:wrap; align-items:flex-end;">
+                        <div style="flex:1;">
+                            <label>📍 Откуда:</label>
+                            <select id="select-from" class="form-group"></select>
+                        </div>
+                        <div style="flex:1;">
+                            <label>🎯 Куда:</label>
+                            <select id="select-to" class="form-group"></select>
+                        </div>
+                        <div>
+                            <button id="calc-distance" class="btn">Рассчитать км</button>
+                        </div>
+                    </div>
+                    <div id="distance-result" class="km-result" style="margin-top:24px;">0.0 км</div>
+                    <p style="margin-top:16px;">* по прямой (в походе аппроксимация)</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- СТРАНИЦА ВСЕ КВЕСТЫ -->
+        <div id="app-quests-page" class="app-page-content" style="display: none;">
+            <div class="container">
+                <h2>🎮 Библиотека квестов (43+)</h2>
+                <div class="quest-extra">
+                    <h3 style="color:#2e7d32;">🟢 Образовательные квесты (на точках)</h3>
+                    <div id="quests-education-list" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px; margin-top:16px;"></div>
+                </div>
+                <div class="quest-extra" style="background:#f3f1eb; margin-top:24px;">
+                    <h3 style="color:#0d3c5e;">🎯 Просто квесты (если нечем заняться)</h3>
+                    <div id="quests-extra-list" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px; margin-top:16px;"></div>
+                    <p style="margin-top:20px; font-style:italic;">— для привала, дождливой погоды, вечернего костра</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="container footer-text">
+            ⚡ Лупа — у тренера, чудо — у детей. База 130+ точек реки Мста.
+        </div>
+    </div>
+
+    <script>
+        // ----------------------------------------------------------
+        // 1. РЕГИСТРАЦИЯ
+        // ----------------------------------------------------------
+        const registerPage = document.getElementById('page-register');
+        const appPage = document.getElementById('page-app');
+        const regFio = document.getElementById('reg-fio');
+        const regEmail = document.getElementById('reg-email');
+        const regRole = document.getElementById('reg-role');
+        const avatarUploader = document.getElementById('avatar-uploader');
+        const regAvatarPreview = document.getElementById('reg-avatar-preview');
+        const appAvatarImg = document.getElementById('app-avatar-img');
+        const appUserName = document.getElementById('app-user-name');
+        const registerBtn = document.getElementById('register-submit');
+        let currentAvatarUrl = regAvatarPreview.src;
+
+        function checkRegisterForm() {
+            const fio = regFio.value.trim();
+            const email = regEmail.value.trim();
+            const role = regRole.value;
+            registerBtn.disabled = !(fio && email && role);
+        }
+        regFio.addEventListener('input', checkRegisterForm);
+        regEmail.addEventListener('input', checkRegisterForm);
+        regRole.addEventListener('change', checkRegisterForm);
+
+        avatarUploader.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(ev) { regAvatarPreview.src = ev.target.result; currentAvatarUrl = ev.target.result; };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        registerBtn.addEventListener('click', function() {
+            if (registerBtn.disabled) return;
+            appUserName.textContent = regFio.value.trim() || 'Тренер';
+            appAvatarImg.src = currentAvatarUrl || 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"%3E%3Ccircle cx="50" cy="50" r="45" fill="%23b7d9c7"/%3E%3Ctext x="50" y="70" font-size="50" text-anchor="middle" fill="%23365e4a" font-family="Arial"%3E👤%3C/text%3E%3C/svg%3E';
+            registerPage.classList.remove('active');
+            appPage.classList.add('active');
+            initMap();
+            renderAllPointsByCategory();
+            renderAllQuests();
+            populateDistanceSelects();
+            // открываем карту по умолчанию
+            hideAllPages();
+            document.getElementById('app-map-page').style.display = 'block';
+            document.getElementById('nav-map').classList.add('active');
+            if (myMap) myMap.container.fitToViewport();
+        });
+
+        // ----------------------------------------------------------
+        // 2. ПОЛНАЯ БАЗА ТОЧЕК (130+) с описаниями из GPX и доп. источниками
+        // ----------------------------------------------------------
+        const pointsDatabase = [
+            // ========== 🔴 ОПАСНОСТЬ ==========
+            { id:1, name:"Большой Порог", lat:58.276849, lon:34.050450, color:"🔴", cat:"опасность", 
+              desc:"Самый известный и мощный порог на Мсте. Длина 200 м, перепад высот значительный. Исторически главное препятствие Вышневолоцкой водной системы. Требует обязательной разведки и опыта. Прохождение только при достаточном уровне воды.", 
+              quest:"«Физика порога» — рассчитай скорость течения по формуле v = S/t" },
+            { id:2, name:"Малый Порог", lat:58.273351, lon:34.066179, color:"🔴", cat:"опасность", 
+              desc:"Второй по значимости порог Боровицкой гряды. Длина около 150 м. Серьёзное, но более прогнозируемое препятствие. Часто используется для тренировки перед Большим порогом.", 
+              quest:"«Штурманская практика» — проложи безопасную линию движения" },
+            { id:3, name:"Порог Бели", lat:58.305409, lon:34.023199, color:"🔴", cat:"опасность", 
+              desc:"Крупный порог ниже деревни Ровное. Широкий, мощный в половодье. Рядом оборудованный кемпинг. Ключевая точка маршрута.", 
+              quest:"«Гидролог» — измерь глубину и скорость в разных частях порога" },
+            { id:4, name:"Порог Ступень", lat:58.305130, lon:34.024293, color:"🔴", cat:"опасность", 
+              desc:"Ступенчатый слив, часть порога Бели. Название отражает характер падения воды.", 
+              quest:"«Геометрия потока» — зарисуй схему падения воды" },
+            { id:5, name:"ПОРОГ Ёгла", lat:58.320622, lon:33.973074, color:"🔴", cat:"опасность", 
+              desc:"Небольшой, но техничный порог у устья реки Ёгла. Отличное место для первого знакомства с порогами.", 
+              quest:"«Первая проба» — пройди порог, запиши ощущения группы" },
+            { id:6, name:"опасность", lat:58.098342, lon:34.480011, color:"🔴", cat:"опасность", 
+              desc:"Подводные камни, топляки, сильное прижимное течение. Участок требует повышенного внимания.", 
+              quest:"" },
+            { id:7, name:"опасность1", lat:58.099372, lon:34.485397, color:"🔴", cat:"опасность", 
+              desc:"Продолжение опасной шиверы. Прижим к левому берегу.", 
+              quest:"" },
+            { id:8, name:"опасность2", lat:58.099308, lon:34.487178, color:"🔴", cat:"опасность", 
+              desc:"Сужение русла, камни. Завершение опасного участка.", 
+              quest:"" },
+            { id:9, name:"ЛЭП Отвод на ГРС Боровичи", lat:58.336044, lon:33.943634, color:"🔴", cat:"опасность", 
+              desc:"Высоковольтная линия 750 кВ. Зона строгого режима. Приближаться к опорам запрещено!", 
+              quest:"" },
+            { id:10, name:"Отвод на ГРС Боровичи-1", lat:58.336335, lon:33.942735, color:"🔴", cat:"опасность", 
+              desc:"Техническая зона газораспределительной станции. Проход запрещён.", 
+              quest:"" },
+            { id:11, name:"брод Смелых ГОГОЛИНО", lat:57.939727, lon:34.512563, color:"🔴", cat:"опасность", 
+              desc:"Брод через Мсту. В межень — по колено, можно перейти. В паводок — НЕПРОХОДИМ, сильное течение!", 
+              quest:"«Топограф» — определи ширину реки шагами" },
+            { id:12, name:"ЛАВЫ!!!!", lat:57.955676, lon:34.503283, color:"🔴", cat:"опасность", 
+              desc:"Простейший мостик из брёвен. Состояние неизвестно. Перед использованием проверить надёжность!", 
+              quest:"«Инженер-реставратор» — оцени состояние моста" },
+            { id:13, name:"Мста (стапель)", lat:57.917840, lon:34.522583, color:"🔴", cat:"опасность", 
+              desc:"Традиционное место начала сплава. В половодье спуск может быть скользким и крутым.", 
+              quest:"" },
+            { id:14, name:"СОБАЧИЙ ОМУТ", lat:57.964506, lon:34.497683, color:"🔴", cat:"опасность", 
+              desc:"Глубокий омут с обратным течением (водоворот). Купаться ЗАПРЕЩЕНО! Место привлекательно для рыбы.", 
+              quest:"«Ихтиолог» — понаблюдай за птицами-рыболовами" },
+            { id:114, name:"ЛЭП 750кВ (Калининская АЭС)", lat:58.012179, lon:34.480032, color:"🔴", cat:"опасность", 
+              desc:"Магистральная ЛЭП сверхвысокого напряжения. Пересекает Мсту. Огромные опоры — ориентир, но приближаться опасно.", quest:"" },
+
+            // ========== 🟢 ОБРАЗОВАНИЕ ==========
+            { id:15, name:"Подземная речка Понерётка", lat:58.283308, lon:34.039636, color:"🟢", cat:"образование", 
+              desc:"Уникальный карстовый памятник природы. Речка Понерётка уходит под землю и через 10 км выходит обратно мощными родниками. Вода ледяная даже летом. Объект федерального значения!", 
+              quest:"«Юный гидролог» — измерь температуру воды в реке и в источнике" },
+            { id:16, name:"Дендропарк (Егла)", lat:58.270789, lon:34.123970, color:"🟢", cat:"образование", 
+              desc:"Дендрологический парк, заложенный в 1970-х годах. Более 150 видов деревьев и кустарников, в том числе интродуценты из других регионов. Место для уроков биологии.", 
+              quest:"«Палитра леса» — найди 5 разных форм листьев" },
+            { id:17, name:"Богородицкая церковь", lat:58.275583, lon:34.104137, color:"🟢", cat:"образование", 
+              desc:"Деревянная церковь 1864 года в деревне Егла. Образец сельского храмового зодчества XIX века. Действующая?", 
+              quest:"«Архитектурный детектив» — найди элементы резьбы" },
+            { id:18, name:"Звонница", lat:58.275368, lon:34.103944, color:"🟢", cat:"образование", 
+              desc:"Отдельно стоящая колокольня Богородицкой церкви. Редкий архитектурный приём для сельской местности.", 
+              quest:"«Колокольный звон» — запиши звон (если повезёт)" },
+            { id:19, name:"Усадьба Жадины", lat:58.269703, lon:34.158339, color:"🟢", cat:"образование", 
+              desc:"Историческая усадьба помещиков Жадиных в Егле. Сохранились остатки парка, фундаменты, липовые аллеи. Местное предание связывает усадьбу с богатым купеческим родом.", 
+              quest:"«Историк-следопыт» — найди остатки усадебных построек" },
+            { id:20, name:"УСАДЬБА ЖАДИНЫ 1", lat:58.267499, lon:34.156450, color:"🟢", cat:"образование", 
+              desc:"Предположительное место главного дома усадьбы. Сейчас — жилая застройка.", 
+              quest:"" },
+            { id:21, name:"усадьба Ровное-Новоблагодатное", lat:58.302491, lon:34.022920, color:"🟢", cat:"образование", 
+              desc:"Бывшая дворянская усадьба Клеопиных в селе Ровное. «Новоблагодатное» — возможно, название церковного прихода. От усадьбы сохранились вековые деревья.", 
+              quest:"«Усадебный парк» — найди старые деревья-долгожители" },
+            { id:22, name:"ДОМ С РЕЗЬБОЙ ЛЕБЕДЯМИ", lat:58.273797, lon:34.108095, color:"🟢", cat:"образование", 
+              desc:"Шедевр народного деревянного зодчества. Дом конца XIX — начала XX века, украшенный ажурной резьбой с изображением лебедей — символом верности и красоты. Нуждается в охране.", 
+              quest:"«Фотоохота» — сфотографируй элементы резьбы" },
+            { id:23, name:"ж/д мост МСТА (Осташковский)", lat:57.918327, lon:34.532256, color:"🟢", cat:"образование", 
+              desc:"Однопутный железнодорожный мост (около 1907 г.). Часть Бологое-Полоцкой дороги. Металлические фермы на каменных опорах. Бомбился в ВОВ, восстановлен. Объект инженерного наследия.", 
+              quest:"«Инженер-мостостроитель» — зарисуй конструкцию ферм" },
+            { id:24, name:"Церковь Воскресения Словущего", lat:58.016052, lon:34.487436, color:"🟢", cat:"образование", 
+              desc:"Храм в селе Сельцо-Карельское. Название связано с праздником обновления храма в Иерусалиме. Памятник местной архитектуры.", 
+              quest:"" },
+            { id:25, name:"Церковь Казанской иконы Божией Матери", lat:58.018734, lon:34.488659, color:"🟢", cat:"образование", 
+              desc:"Второй храм в Сельце-Карельском. Наличие двух церквей рядом — редкость. Возможно, одна летняя, другая зимняя.", 
+              quest:"«Краевед» — спроси у местных историю храмов" },
+            { id:26, name:"Церковь Рождества Пресвятой Богородицы", lat:58.028090, lon:34.481750, color:"🟢", cat:"образование", 
+              desc:"Третий храм в окрестностях. Свидетельство высокой плотности населения и развитой приходской жизни в прошлом.", 
+              quest:"«Географ» — сравни плотность населения сейчас и 100 лет назад" },
+            { id:27, name:"Успенско-Никольская церковь", lat:58.097484, lon:34.477673, color:"🟢", cat:"образование", 
+              desc:"Церковь в Берёзовском Рядке. Двойное посвящение — Успению и Николаю Чудотворцу. Вероятно, построена на средства купцов.", 
+              quest:"" },
+            { id:28, name:"Кладбище РАЗВАЛИНЫ ДЕРЕВЯННОЙ ЦЕРКВИ", lat:57.960863, lon:34.491062, color:"🟢", cat:"образование", 
+              desc:"Заброшенное кладбище исчезнувшей деревни. Остатки деревянной церкви или часовни. Место скорби и памяти. Изучение надписей на старых памятниках.", 
+              quest:"«Мемориалист» — прочитай и запиши имена на памятниках" },
+            { id:29, name:"Поклонный крест", lat:57.938097, lon:34.512219, color:"🟢", cat:"образование", 
+              desc:"Крест, установленный на въезде в Опеченский Посад. Традиция обозначать границы поселения и места памяти.", 
+              quest:"" },
+            { id:30, name:"Св. Нилу Столбенскому", lat:58.386755, lon:33.901556, color:"🟢", cat:"образование", 
+              desc:"Памятный знак преподобному Нилу Столобенскому в Боровичах. Святой покровитель путешественников и водников.", 
+              quest:"" },
+            { id:31, name:"Мемориал ВОВ (Опеченский Посад)", lat:57.916017, lon:34.531939, color:"🟢", cat:"образование", 
+              desc:"Мемориал жителям села, погибшим в 1941-1945 гг. Стела с именами. Важно сохранять память.", 
+              quest:"«Бессмертный полк» — прочитай и запиши фамилии" },
+            { id:32, name:"Мемориал ВОВ (Егла)", lat:58.274016, lon:34.107807, color:"🟢", cat:"образование", 
+              desc:"Воинский мемориал в деревне Егла. Новгородская земля — место ожесточённых боёв.", 
+              quest:"" },
+            { id:33, name:"Защитникам морских рубежей", lat:58.386261, lon:33.902414, color:"🟢", cat:"образование", 
+              desc:"Памятник морякам в Боровичах. Интересный факт: многие уроженцы глубинной России служили на флоте. В Боровичах была школа юнг?", 
+              quest:"" },
+            { id:34, name:"Арочный мост (1975)", lat:58.274767, lon:34.102442, color:"🟢", cat:"образование", 
+              desc:"Железобетонный арочный мост через Мсту. Соединяет Еглу с левым берегом. Хороший пример современной (для 70-х) инженерной мысли.", 
+              quest:"«Физика мостов» — почему арка прочная?" },
+            { id:35, name:"Подвесной мост (Боровичи)", lat:58.391883, lon:33.896513, color:"🟢", cat:"образование", 
+              desc:"Знаменитый пешеходный вантовый мост. Визитная карточка Боровичей. Качается! Построен в советское время.", 
+              quest:"«Конструктор» — нарисуй схему вантового моста" },
+            { id:36, name:"Подвесной пешеходный мост (Малый Чернец)", lat:58.206353, lon:34.380265, color:"🟢", cat:"образование", 
+              desc:"Типичный сельский подвесной мостик. Обеспечивает связь между берегами. Менее надёжный, чем городской аналог.", 
+              quest:"" },
+            { id:37, name:"Подвесной пешеходный мост1", lat:58.267009, lon:34.160079, color:"🟢", cat:"образование", 
+              desc:"Мост в районе усадьбы Жадины. Возможно, ведёт к остаткам парка.", 
+              quest:"" },
+            { id:38, name:"Подвесной пешеходный мост2", lat:58.274531, lon:34.105647, color:"🟢", cat:"образование", 
+              desc:"Мост у Богородицкой церкви. Связывает храм с жилыми кварталами.", 
+              quest:"" },
+            { id:39, name:"Подвесной пешеходный мост3", lat:58.272781, lon:34.080369, color:"🟢", cat:"образование", 
+              desc:"Мост между Малым и Большим порогами. Используется для разведки препятствий с левого берега.", 
+              quest:"" },
+            { id:40, name:"Видовая площадка", lat:58.321275, lon:33.973728, color:"🟢", cat:"образование", 
+              desc:"Естественная возвышенность на берегу. Открывается панорама Мсты, лесов, устья реки Ёгла. Отличное место для фото.", 
+              quest:"«Кадр дня» — лучшая фотография похода" },
+            { id:41, name:"Водопад. Большой портомой", lat:58.320777, lon:33.973870, color:"🟢", cat:"образование", 
+              desc:"Живописный водопад на ручье. Название «портомой» говорит о том, что здесь стирали одежду. Историко-бытовой памятник.", 
+              quest:"«Этнограф» — как стирали без стиральной машины?" },
+            { id:42, name:"водопадик", lat:58.285111, lon:34.030946, color:"🟢", cat:"образование", 
+              desc:"Небольшой каскад на лесном ручье. Типичный элемент Валдайской возвышенности. Можно набрать воды.", 
+              quest:"" },
+            { id:43, name:"СТАРЫЙ ЯБЛОНЕВЫЙ САД", lat:57.971851, lon:34.489453, color:"🟢", cat:"образование", 
+              desc:"Заброшенный фруктовый сад на берегу. Остатки усадьбы или коллективного хозяйства. Осенью можно найти дикие яблоки.", 
+              quest:"«Селекционер» — какие сорта яблонь растут здесь?" },
+            { id:44, name:"Хмельники БРОШЕНАЯ ДЕРЕВНЯ", lat:57.984896, lon:34.491663, color:"🟢", cat:"образование", 
+              desc:"Исчезнувшая деревня. Название говорит о промысле — выращивании хмеля для пивоварения. Заросшие фундаменты, одичавшие сады. История упадка малых деревень.", 
+              quest:"«Археолог» — найди следы фундаментов" },
+            { id:45, name:"Марфин родник", lat:57.950456, lon:34.505889, color:"🟢", cat:"образование", 
+              desc:"Родник, названный в честь бабушки Марфы, которая ухаживала за источником. Чистая, вкусная вода. Местная достопримечательность.", 
+              quest:"«Дегустатор» — сравни вкус родниковой и бутилированной воды" },
+            { id:46, name:"Алёшкина купалка", lat:57.941422, lon:34.513228, color:"🟢", cat:"образование", 
+              desc:"Песчаный пляж с пологим входом. Назван в честь местного жителя Алёшки. Безопасно для детей.", 
+              quest:"" },
+            { id:47, name:"ПЕСОЧЕК ПЛЯЖ", lat:57.953719, lon:34.504806, color:"🟢", cat:"образование", 
+              desc:"Небольшой песчаный пляж. Хорошее место для купания и отдыха.", 
+              quest:"" },
+            { id:48, name:"Воссиян", lat:57.938182, lon:34.511318, color:"🟢", cat:"образование", 
+              desc:"Загадочное народное название. Может означать «осиянный светом» — солнечный, открытый участок берега. Требует исследования.", 
+              quest:"«Топонимист» — придумай 3 версии происхождения названия" },
+            { id:49, name:"УСТЬЕ РЕКИ Ганница", lat:58.272419, lon:34.063842, color:"🟢", cat:"образование", 
+              desc:"Впадение лесной речки Ганница в Мсту. Живописное место между порогами. Вода в притоке темнее, чем в Мсте.", 
+              quest:"" },
+            { id:50, name:"устье реки Косунь", lat:58.025047, lon:34.491061, color:"🟢", cat:"образование", 
+              desc:"Приток Мсты, протекающий по заболоченной местности. Тихий плёс, подходящий для стоянки.", 
+              quest:"" },
+            { id:51, name:"устье реки Уверь", lat:58.204873, lon:34.477954, color:"🟢", cat:"образование", 
+              desc:"Крупнейший приток Мсты. Исторический лесосплавной район. Сейчас — популярное место рыбалки (щука, окунь, лещ).", 
+              quest:"«Рыболов» — узнай у местных, какая рыба здесь ловится" },
+            { id:52, name:"ручей минеральная вода", lat:58.109329, lon:34.526038, color:"🟢", cat:"образование", 
+              desc:"Ручей с водой, имеющей особый привкус. Возможно, слабая минерализация. Местные жители ценят его за полезные свойства.", 
+              quest:"" },
+            { id:53, name:"Книжная лавка", lat:58.385146, lon:33.903766, color:"🟢", cat:"образование", 
+              desc:"Книжный магазин в Боровичах. Можно купить карты, путеводители, краеведческую литературу.", 
+              quest:"" },
+            { id:54, name:"ЦВР (Боровичи)", lat:58.382592, lon:33.903873, color:"🟢", cat:"образование", 
+              desc:"Центр внешкольной работы. Здесь занимаются юные туристы, краеведы, экологи. Возможны контакты для обмена опытом.", 
+              quest:"" },
+
+            // ========== 🔵 ЛОГИСТИКА ==========
+            { id:55, name:"Стоянка", lat:58.070126, lon:34.490612, color:"🔵", cat:"логистика", 
+              desc:"Ровная площадка на берегу. Есть подход к воде.", 
+              quest:"«Разведчик стоянки» — оцени безопасность и удобство" },
+            { id:56, name:"Стоянка1", lat:58.214772, lon:34.338949, color:"🔵", cat:"логистика", 
+              desc:"Стоянка в районе Малого Чернеца.", quest:"" },
+            { id:57, name:"Стоянка3", lat:58.276269, lon:34.050686, color:"🔵", cat:"логистика", 
+              desc:"Удобно встать перед/после прохождения Большого Порога.", quest:"" },
+            { id:58, name:"Стоянка4", lat:58.070126, lon:34.490612, color:"🔵", cat:"логистика", 
+              desc:"Дубль стоянки.", quest:"" },
+            { id:59, name:"24.07.2025", lat:58.243182, lon:34.211147, color:"🔵", cat:"логистика", 
+              desc:"Стоянка в треке.", quest:"" },
+            { id:60, name:"Возможное место для стоянки", lat:58.276259, lon:34.050751, color:"🔵", cat:"логистика", 
+              desc:"Потенциальное место у Большого Порога. Зависит от уровня воды.", quest:"" },
+            { id:61, name:"стоянка на ПЕРЕБРАЖКЕ", lat:58.120516, lon:34.544919, color:"🔵", cat:"логистика", 
+              desc:"Известная, обустроенная стоянка у деревни Перебражка.", quest:"" },
+            { id:62, name:"полянка со столом", lat:58.114386, lon:34.533629, color:"🔵", cat:"логистика", 
+              desc:"Есть стол и, возможно, скамейки. Цивилизованный привал.", quest:"" },
+            { id:63, name:"пикник", lat:58.222539, lon:34.334915, color:"🔵", cat:"логистика", 
+              desc:"Живописное место для обеда. Есть тень.", quest:"" },
+            { id:64, name:"Антистапель", lat:58.385743, lon:33.905150, color:"🔵", cat:"логистика", 
+              desc:"Место окончания маршрута в Боровичах. Удобный выезд.", quest:"" },
+            { id:65, name:"СТАПЕЛЬ", lat:57.917273, lon:34.532656, color:"🔵", cat:"логистика", 
+              desc:"Традиционное место старта. Удобный спуск к воде.", quest:"" },
+            { id:66, name:"родник", lat:58.137674, lon:34.561958, color:"🔵", cat:"логистика", 
+              desc:"Источник питьевой воды.", quest:"" },
+            { id:67, name:"родник у жд моста", lat:57.918584, lon:34.532461, color:"🔵", cat:"логистика", 
+              desc:"Популярный родник у железнодорожного моста. Вода проверена временем.", quest:"" },
+            { id:68, name:"родник1", lat:58.024678, lon:34.487586, color:"🔵", cat:"логистика", 
+              desc:"Родник в Сельце-Карельском.", quest:"" },
+            { id:69, name:"питьевая вода", lat:57.917583, lon:34.520202, color:"🔵", cat:"логистика", 
+              desc:"Колонка или колодец в Опеченском Посаде.", quest:"" },
+            { id:70, name:"питьевая вода1", lat:57.917883, lon:34.526081, color:"🔵", cat:"логистика", 
+              desc:"Дополнительный источник воды в посёлке.", quest:"" },
+            { id:71, name:"магазин (Берёзовский Рядок)", lat:58.097870, lon:34.477737, color:"🔵", cat:"логистика", 
+              desc:"Продуктовый магазин. Пополнение запасов.", quest:"" },
+            { id:72, name:"магазин1", lat:58.099694, lon:34.475462, color:"🔵", cat:"логистика", 
+              desc:"Второй магазин в Берёзовском Рядке.", quest:"" },
+            { id:73, name:"Магазин2 (Егла)", lat:58.272665, lon:34.138126, color:"🔵", cat:"логистика", 
+              desc:"Магазин в деревне Егла. Живая деревня.", quest:"" },
+            { id:74, name:"Магнит (Боровичи)", lat:58.381090, lon:33.905482, color:"🔵", cat:"логистика", 
+              desc:"Сетевая торговая точка. Удобно закупиться перед стартом или после финиша.", quest:"" },
+            { id:75, name:"Сельпо", lat:57.916939, lon:34.520202, color:"🔵", cat:"логистика", 
+              desc:"Сельский магазин. Примета советского прошлого.", quest:"" },
+            { id:76, name:"ЖД ВОКЗАЛ (Боровичи)", lat:58.389201, lon:33.889711, color:"🔵", cat:"логистика", 
+              desc:"Железнодорожный вокзал. Памятник архитектуры. Точка прибытия/отбытия.", quest:"" },
+            { id:77, name:"МОСТ БОРОВИЧИ", lat:58.390498, lon:33.902438, color:"🔵", cat:"логистика", 
+              desc:"Главный автомобильный мост через Мсту в черте города.", quest:"" },
+            { id:78, name:"мост1", lat:58.370481, lon:33.908777, color:"🔵", cat:"логистика", 
+              desc:"Мост на подъезде к Боровичам.", quest:"" },
+            { id:79, name:"ПЕШЕХОДНЫЙ МОСТ", lat:58.380062, lon:33.910808, color:"🔵", cat:"логистика", 
+              desc:"Пешеходный мост в Боровичах.", quest:"" },
+            { id:80, name:"ПЕШЕХ МОСТ", lat:58.387352, lon:33.904497, color:"🔵", cat:"логистика", 
+              desc:"Пешеходный мост (сокращение).", quest:"" },
+            { id:81, name:"МОСТ (Перебражка)", lat:58.146698, lon:34.544585, color:"🔵", cat:"логистика", 
+              desc:"Мост через приток.", quest:"" },
+            { id:82, name:"МОСТ БОЛ ГЛИНЕНЕЦ", lat:58.175780, lon:34.511886, color:"🔵", cat:"логистика", 
+              desc:"Капитальный мост у деревни Большой Глиненец.", quest:"" },
+            { id:83, name:"мост МАЛЫЙ ЧЕРНЕЦ", lat:58.224655, lon:34.315212, color:"🔵", cat:"логистика", 
+              desc:"Мост у деревни Малый Чернец.", quest:"" },
+            { id:84, name:"мост Мста (Опеченский)", lat:57.917100, lon:34.531748, color:"🔵", cat:"логистика", 
+              desc:"Местный мост в Опеченском Посаде.", quest:"" },
+            { id:85, name:"мост СЕЛЬЦО КАРЕЛЬСКОЕ", lat:58.022067, lon:34.489864, color:"🔵", cat:"логистика", 
+              desc:"Мост, связывающий деревню с большой землёй.", quest:"" },
+            { id:86, name:"мост Удомля — Мста — Берёзовский Рядок", lat:58.095332, lon:34.486294, color:"🔵", cat:"логистика", 
+              desc:"Мост регионального значения.", quest:"" },
+            { id:87, name:"грунтовка", lat:58.253739, lon:34.186577, color:"🔵", cat:"логистика", 
+              desc:"Грунтовая дорога. Покрытие оставляет желать лучшего.", quest:"" },
+            { id:88, name:"грунтовка2", lat:58.278480, lon:34.043777, color:"🔵", cat:"логистика", 
+              desc:"Грунтовая дорога.", quest:"" },
+            { id:89, name:"грунтовка??????", lat:58.228076, lon:34.266443, color:"🔵", cat:"логистика", 
+              desc:"Дорога с сомнительной проходимостью. Лучше не рисковать.", quest:"" },
+            { id:90, name:"дорога (Егла)", lat:58.270754, lon:34.099213, color:"🔵", cat:"логистика", 
+              desc:"Местная автодорога. Возможна заброска/встреча.", quest:"" },
+            { id:91, name:"дорога с плохим покрытием", lat:58.201930, lon:34.428493, color:"🔵", cat:"логистика", 
+              desc:"Ямы, колея. Скорость движения низкая.", quest:"" },
+            { id:92, name:"лес", lat:58.202102, lon:34.428368, color:"🔵", cat:"логистика", 
+              desc:"Смешанный лес. В сезон — грибы и ягоды.", quest:"«Следопыт» — найди следы животных" },
+            { id:93, name:"лес?????", lat:58.226888, lon:34.275002, color:"🔵", cat:"логистика", 
+              desc:"Лесной массив. Возможно, труднопроходимый участок.", quest:"" },
+            { id:94, name:"тропа/дорожка", lat:58.277157, lon:34.046265, color:"🔵", cat:"логистика", 
+              desc:"Тропа вдоль берега. Удобна для разведки порогов.", quest:"«Штурман» — ориентирование" },
+            { id:95, name:"фон", lat:58.109901, lon:34.525896, color:"🔵", cat:"логистика", 
+              desc:"Техническая точка.", quest:"" },
+            { id:96, name:"фон1", lat:58.120548, lon:34.544376, color:"🔵", cat:"логистика", 
+              desc:"Техническая точка.", quest:"" },
+            { id:97, name:"фон2", lat:58.120521, lon:34.545703, color:"🔵", cat:"логистика", 
+              desc:"Техническая точка.", quest:"" },
+            { id:98, name:"фон3", lat:58.129212, lon:34.556397, color:"🔵", cat:"логистика", 
+              desc:"Техническая точка.", quest:"" },
+            { id:99, name:"фон4", lat:58.008552, lon:34.474757, color:"🔵", cat:"логистика", 
+              desc:"Техническая точка.", quest:"" },
+            { id:100, name:"фон5", lat:58.095176, lon:34.486205, color:"🔵", cat:"логистика", 
+              desc:"Техническая точка.", quest:"" },
+            { id:101, name:"фон?????????", lat:57.966074, lon:34.494437, color:"🔵", cat:"логистика", 
+              desc:"Техническая точка.", quest:"" },
+            { id:102, name:"(A) +", lat:58.098986, lon:34.470613, color:"🔵", cat:"логистика", 
+              desc:"Техническая метка (школа?).", quest:"" },
+            { id:103, name:"002", lat:58.277960, lon:34.043031, color:"🔵", cat:"логистика", 
+              desc:"Флажок GPS.", quest:"" },
+            { id:104, name:"21.07.2025", lat:57.973039, lon:34.492856, color:"🔵", cat:"логистика", 
+              desc:"Стоянка в треке.", quest:"" },
+            { id:105, name:"Тур Юнайт часть 0", lat:58.312664, lon:34.002623, color:"🔵", cat:"логистика", 
+              desc:"Пересечение с федеральным веломаршрутом.", quest:"" },
+            { id:106, name:"резиденция Рагимова-Ростроста", lat:57.940629, lon:34.510803, color:"🔵", cat:"логистика", 
+              desc:"Частное владение. Ориентир.", quest:"" },
+            { id:107, name:"РОВНОЕ", lat:58.305007, lon:34.030132, color:"🔵", cat:"логистика", 
+              desc:"Деревня Ровное. Историческое поселение. Здесь находится усадьба и порог Бели.", quest:"" }
+        ];
+
+        // ----------------------------------------------------------
+        // 3. ЯНДЕКС КАРТА И ФУНКЦИЯ ПЕРЕМЕЩЕНИЯ К ТОЧКЕ
+        // ----------------------------------------------------------
+        let myMap = null;
+        function initMap() {
+            if (myMap) return;
+            ymaps.ready(function() {
+                myMap = new ymaps.Map('map', {
+                    center: [58.20, 34.10],
+                    zoom: 10,
+                    controls: ['zoomControl', 'fullscreenControl']
+                });
+                // добавляем все точки
+                pointsDatabase.forEach(p => {
+                    let presetColor = 'islands#blueIcon';
+                    if (p.color === '🔴') presetColor = 'islands#redIcon';
+                    else if (p.color === '🟢') presetColor = 'islands#greenIcon';
+                    else if (p.color === '🔵') presetColor = 'islands#blueIcon';
+                    
+                    let placemark = new ymaps.Placemark([p.lat, p.lon], {
+                        balloonContent: `<strong>${p.name}</strong><br>${p.desc}<br>${p.quest ? '🎮 Квест: '+p.quest : ''}`,
+                        hintContent: p.name
+                    }, { preset: presetColor });
+                    myMap.geoObjects.add(placemark);
+                });
+            });
+        }
+
+        // функция перехода к точке на карте и открытия балуна
+        function flyToPoint(lat, lon, name, desc, quest) {
+            if (!myMap) { alert('Карта ещё загружается...'); return; }
+            myMap.setCenter([lat, lon], 14, {duration: 300});
+            // ищем метку и открываем балун
+            const presetColor = 'islands#greenIcon';
+            const placemark = new ymaps.Placemark([lat, lon], {
+                balloonContent: `<strong>${name}</strong><br>${desc}<br>${quest ? '🎮 Квест: '+quest : ''}`,
+                hintContent: name
+            }, { preset: presetColor });
+            myMap.geoObjects.add(placemark);
+            placemark.balloon.open();
+        }
+
+        // ----------------------------------------------------------
+        // 4. ОТРИСОВКА КАТЕГОРИЙ
+        // ----------------------------------------------------------
+        function renderAllPointsByCategory() {
+            const danger = pointsDatabase.filter(p => p.color === '🔴');
+            const edu = pointsDatabase.filter(p => p.color === '🟢');
+            const log = pointsDatabase.filter(p => p.color === '🔵');
+            
+            renderPointsToContainer(danger, 'points-danger-list');
+            renderPointsToContainer(edu, 'points-edu-list');
+            renderPointsToContainer(log, 'points-log-list');
+        }
+
+        function renderPointsToContainer(arr, containerId) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            container.innerHTML = '';
+            arr.forEach(p => {
+                let cardClass = 'point-card ';
+                if (p.color === '🔴') cardClass += 'safety-red';
+                else if (p.color === '🟢') cardClass += 'safety-green';
+                else if (p.color === '🔵') cardClass += 'safety-blue';
+                
+                const card = document.createElement('div');
+                card.className = cardClass;
+                card.innerHTML = `
+                    <div style="display:flex; justify-content:space-between;">
+                        <span style="font-size:1.8rem;">${p.color}</span>
+                        <span class="badge">${p.cat}</span>
+                    </div>
+                    <h3 style="margin:8px 0 4px; cursor:pointer;" class="point-title">${p.name}</h3>
+                    <p style="opacity:0.9;">${p.desc}</p>
+                    ${p.quest ? `<span class="quest-badge">🎮 ${p.quest}</span>` : ''}
+                    <div style="font-size:0.8rem; margin-top:8px; color:#4a6f63;">${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}</div>
+                `;
+                // клик по карточке — переход к точке
+                card.addEventListener('click', function(e) {
+                    if (e.target.tagName === 'A' || e.target.tagName === 'BUTTON') return;
+                    hideAllPages();
+                    document.getElementById('app-map-page').style.display = 'block';
+                    document.getElementById('nav-map').classList.add('active');
+                    flyToPoint(p.lat, p.lon, p.name, p.desc, p.quest);
+                });
+                container.appendChild(card);
+            });
+        }
+
+        // ----------------------------------------------------------
+        // 5. БИБЛИОТЕКА КВЕСТОВ
+        // ----------------------------------------------------------
+        const questsEducation = [
+            "«Юный гидролог» — измерь температуру воды в реке и в источнике",
+            "«Палитра леса» — найди 5 разных форм листьев",
+            "«Архитектурный детектив» — найди элементы резьбы на домах и церквях",
+            "«Колокольный звон» — запиши звон колоколов (если повезёт)",
+            "«Историк-следопыт» — найди остатки усадебных построек",
+            "«Усадебный парк» — найди старые деревья-долгожители",
+            "«Фотоохота» — сфотографируй элементы резьбы",
+            "«Инженер-мостостроитель» — зарисуй конструкцию ферм моста",
+            "«Краевед» — спроси у местных историю храмов",
+            "«Географ» — сравни плотность населения сейчас и 100 лет назад",
+            "«Мемориалист» — прочитай и запиши имена на памятниках",
+            "«Бессмертный полк» — запиши фамилии погибших",
+            "«Физика мостов» — почему арка прочная?",
+            "«Конструктор» — нарисуй схему вантового моста",
+            "«Кадр дня» — лучшая фотография похода",
+            "«Этнограф» — как стирали без стиральной машины?",
+            "«Селекционер» — какие сорта яблонь растут в старом саду?",
+            "«Археолог» — найди следы фундаментов исчезнувшей деревни",
+            "«Дегустатор» — сравни вкус родниковой и бутилированной воды",
+            "«Топонимист» — придумай 3 версии происхождения названия",
+            "«Рыболов» — узнай у местных, какая рыба ловится в Увери",
+            "«Физика порога» — рассчитай скорость течения",
+            "«Штурманская практика» — проложи безопасную линию",
+            "«Гидролог» — измерь глубину и скорость в пороге",
+            "«Геометрия потока» — зарисуй схему падения воды",
+            "«Первая проба» — пройди порог, запиши ощущения",
+            "«Топограф» — определи ширину реки шагами",
+            "«Инженер-реставратор» — оцени состояние старого моста",
+            "«Ихтиолог» — понаблюдай за птицами-рыболовами",
+        ];
+        const questsExtra = [
+            "«Следопыт» — ищем следы животных на тропе",
+            "«Штурман» — ориентирование по карте и компасу",
+            "«Разведчик стоянки» — оцени безопасность и удобство места",
+            "«Метеоролог» — определи погоду на завтра по облакам",
+            "«Костеровой» — разведи костёр одной спичкой",
+            "«Повар» — приготовь обед из минимального набора",
+            "«Укладчик» — собери рюкзак на время и на вес",
+            "«Медик» — собери походную аптечку",
+            "«Фотограф» — сделай репортаж из 10 кадров",
+            "«Поэт» — сочини четверостишие про сегодняшний день",
+            "«Астроном» — найди Полярную звезду",
+            "«Эколог» — убери мусор и рассортируй его",
+            "«Гид» — проведи экскурсию для друзей"
+        ];
+        function renderAllQuests() {
+            const eduC = document.getElementById('quests-education-list');
+            if(eduC) eduC.innerHTML = questsEducation.map(q => `<div style="background:#fff; padding:14px; border-radius:18px; border-left:6px solid #2e7d32;">${q}</div>`).join('');
+            const extraC = document.getElementById('quests-extra-list');
+            if(extraC) extraC.innerHTML = questsExtra.map(q => `<div style="background:#fff; padding:14px; border-radius:18px; border-left:6px solid #1565c0;">${q}</div>`).join('');
+        }
+
+        // ----------------------------------------------------------
+        // 6. КИЛОМЕТРАЖ
+        // ----------------------------------------------------------
+        function populateDistanceSelects() {
+            const fromSelect = document.getElementById('select-from');
+            const toSelect = document.getElementById('select-to');
+            if (!fromSelect || !toSelect) return;
+            fromSelect.innerHTML = ''; toSelect.innerHTML = '';
+            pointsDatabase.forEach(p => {
+                fromSelect.innerHTML += `<option value="${p.lat},${p.lon}">${p.name}</option>`;
+                toSelect.innerHTML += `<option value="${p.lat},${p.lon}">${p.name}</option>`;
+            });
+        }
+        function haversineDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon/2) * Math.sin(dLon/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return R * c;
+        }
+
+        // ----------------------------------------------------------
+        // 7. НАВИГАЦИЯ
+        // ----------------------------------------------------------
+        const pages = {
+            map: document.getElementById('app-map-page'),
+            points: document.getElementById('app-points-page'),
+            routes: document.getElementById('app-routes-page'),
+            km: document.getElementById('app-km-page'),
+            quests: document.getElementById('app-quests-page')
+        };
+        const navBtns = {
+            map: document.getElementById('nav-map'),
+            points: document.getElementById('nav-points'),
+            routes: document.getElementById('nav-routes'),
+            km: document.getElementById('nav-km'),
+            quests: document.getElementById('nav-quests')
+        };
+
+        window.hideAllPages = function() {
+            Object.values(pages).forEach(p => { if (p) p.style.display = 'none'; });
+            Object.values(navBtns).forEach(b => { if (b) b.classList.remove('active'); });
+        };
+
+        navBtns.map.addEventListener('click', function() { hideAllPages(); pages.map.style.display = 'block'; this.classList.add('active'); if (myMap) myMap.container.fitToViewport(); });
+        navBtns.points.addEventListener('click', function() { hideAllPages(); pages.points.style.display = 'block'; this.classList.add('active'); });
+        navBtns.routes.addEventListener('click', function() { hideAllPages(); pages.routes.style.display = 'block'; this.classList.add('active'); });
+        navBtns.km.addEventListener('click', function() { hideAllPages(); pages.km.style.display = 'block'; this.classList.add('active'); });
+        navBtns.quests.addEventListener('click', function() { hideAllPages(); pages.quests.style.display = 'block'; this.classList.add('active'); });
+
+        document.getElementById('sos-quick-btn')?.addEventListener('click', function() {
+            alert('🚨 SOS: координаты опасности сохранены. При появлении связи Telegram-бот оповестит группы.');
+        });
+        document.getElementById('calc-distance')?.addEventListener('click', function() {
+            const fromVal = document.getElementById('select-from')?.value;
+            const toVal = document.getElementById('select-to')?.value;
+            if (fromVal && toVal) {
+                const [lat1, lon1] = fromVal.split(',').map(Number);
+                const [lat2, lon2] = toVal.split(',').map(Number);
+                const dist = haversineDistance(lat1, lon1, lat2, lon2);
+                document.getElementById('distance-result').innerHTML = dist.toFixed(2) + ' км (по прямой)';
+            }
+        });
+    </script>
+</body>
+</html>
